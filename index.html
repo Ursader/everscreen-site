@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everscreen: keep one monitor on every Windows 11 desktop</title>
+<meta name="description" content="Everscreen keeps the apps on one monitor in view on every Windows 11 virtual desktop. Your other monitors switch as usual.">
+<meta property="og:title" content="Everscreen">
+<meta property="og:description" content="Desktops change. This screen doesn't. Keep one monitor's apps on every Windows 11 virtual desktop.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ursader.github.io/everscreen-site/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  /* Mint always means "stays". Everything that changes is blue, violet or coral. */
+  :root {
+    --paper: #f1f4fb; --card: #ffffff; --ink: #111c3d; --soft: #4a5680; --line: #d3daee;
+    --stay: #3ee6a8; --stay-ink: #0b6b4b; --link: #2f4bb0;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 24px; }
+  h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.025em; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(40px, 7.4vw, 82px); line-height: 1.02; font-weight: 700; }
+  h1 .first { display: block; }
+  h1 .stays { background: linear-gradient(var(--stay), var(--stay)) 0 88% / 100% 0.2em no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  h2 { font-size: clamp(28px, 3.6vw, 38px); line-height: 1.15; font-weight: 650; }
+  h3 { font-size: 18px; margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
+  a { color: var(--link); }
+  code { font: 0.88em "Cascadia Code", Consolas, monospace; background: #e2e8f7; padding: 2px 6px; border-radius: 5px; overflow-wrap: anywhere; }
+  kbd { font: inherit; font-size: 0.86em; background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 6px; }
+
+  nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 19px; }
+  .brand img { width: 32px; height: 32px; }
+  nav > a { font-size: 16px; }
+
+  header { padding-block: 44px 40px; display: grid; gap: 26px; }
+  .lede { font-size: 21px; line-height: 1.5; color: var(--soft); max-width: 33em; }
+  .get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+  .btn { display: inline-block; background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; padding: 14px 24px; border-radius: 10px; }
+  .btn:hover { background: #22315f; }
+  .fine { color: var(--soft); font-size: 15px; }
+
+  /* demo */
+  .demo { background: #dfe6f7; border-radius: 22px; padding: clamp(18px, 4vw, 48px) clamp(14px, 4vw, 48px) clamp(20px, 3vw, 34px); }
+  .desk { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 2vw, 22px); }
+  .mon { container-type: inline-size; }
+  .screen { position: relative; aspect-ratio: 16 / 10; border: 1.6cqw solid var(--ink); border-radius: 3cqw; overflow: hidden; background: var(--ink); transition: box-shadow .3s; }
+  .on .keep .screen { box-shadow: 0 0 0 5px var(--stay); }
+  .foot { width: 26cqw; height: 6cqw; margin: 0 auto; background: linear-gradient(var(--ink), var(--ink)) center / 34% 100% no-repeat, linear-gradient(var(--ink), var(--ink)) bottom / 100% 26% no-repeat; }
+  .strip, .layer { position: absolute; inset: 0; transition: transform .55s cubic-bezier(.3, .8, .3, 1); transform: translateX(calc(var(--d, 0) * -100%)); }
+  .strip { display: flex; }
+  .pane { position: relative; flex: 0 0 100%; }
+  .pane:nth-child(1) { background: #5f79d0; } .pane:nth-child(2) { background: #8d6cc4; } .pane:nth-child(3) { background: #d9795f; }
+  .on .layer { transform: none; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 7cqw; background: #0d1530; display: flex; justify-content: center; align-items: center; gap: 1.8cqw; }
+  .bar i { width: 3.4cqw; height: 3.4cqw; border-radius: .8cqw; background: #6b7bb0; }
+  .win { position: absolute; background: #fff; border-radius: 1.6cqw; overflow: hidden; box-shadow: 0 1.4cqw 3.4cqw #0b123055; font-size: 2.9cqw; line-height: 1; color: var(--ink); }
+  .win b { display: block; font-weight: 600; padding: 1.9cqw 2.4cqw; background: #e9edf8; }
+  .win u { display: block; height: 1.5cqw; margin: 2.4cqw 2.4cqw 0; border-radius: 1cqw; background: #c9d2ea; }
+  .win u.s { width: 55%; } .win u.m { width: 76%; }
+  .cells { height: 100%; background: repeating-linear-gradient(90deg, #d7deef 0 .3cqw, transparent .3cqw 8cqw), repeating-linear-gradient(#d7deef 0 .3cqw, transparent .3cqw 4.6cqw); }
+  .shape { position: absolute; }
+  .msg { display: block; width: 62%; height: 5cqw; margin: 2.2cqw 2.4cqw 0; border-radius: 2cqw; background: #dde4f5; }
+  .msg.me { margin-left: auto; background: var(--stay); }
+  .cover { display: block; margin: 2.6cqw auto 0; width: 15cqw; aspect-ratio: 1; border-radius: 1.4cqw; background: radial-gradient(circle, #fff 0 14%, var(--ink) 15% 62%, #3b4f8f 63%); }
+
+  .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; margin-top: 22px; }
+  .tabs { display: flex; gap: 6px; background: #c9d4ee; border-radius: 11px; padding: 5px; }
+  .tabs button { font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: none; border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: #fff; }
+  .check { display: flex; align-items: center; gap: 11px; cursor: pointer; background: #2c2c2c; color: #fff; border-radius: 9px; padding: 11px 18px 11px 14px; font-size: 15px; }
+  .check input { appearance: none; width: 18px; height: 18px; margin: 0; flex: none; display: grid; place-items: center; cursor: pointer; }
+  .check input::before { content: ""; width: 11px; height: 6px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); opacity: 0; }
+  .check input:checked::before { opacity: 1; }
+  .check input:not(:checked) { border: 1.5px solid #8d8d8d; border-radius: 4px; }
+  .say { margin-top: 14px; font-size: 16px; color: var(--soft); min-height: 1.6em; }
+
+  section { padding-block: clamp(56px, 8vw, 96px) 0; }
+  .use { display: grid; grid-template-columns: 1fr 372px; gap: 32px 64px; align-items: center; }
+  .use img { width: 100%; height: auto; display: block; }
+  figure { margin: 0; } figcaption { margin-top: 12px; font-size: 15px; color: var(--soft); }
+  ol { list-style: none; counter-reset: n; margin: 28px 0 0; padding: 0; display: grid; gap: 20px; }
+  ol li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr; gap: 14px; }
+  ol li::before { content: counter(n); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 600; font-size: 16px; }
+  ol li > div { padding-top: 3px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 15px 20px 15px 0; border-top: 1px solid var(--line); font-weight: 400; }
+  thead th { border: 0; padding-block: 0 8px; font-size: 15px; color: var(--soft); }
+  tbody th { width: 46%; font-weight: 600; }
+
+  .know { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 56px; margin-top: 28px; }
+  .know p { margin-top: 6px; color: var(--soft); }
+
+  .last { margin-top: clamp(56px, 8vw, 96px); background: var(--ink); color: #fff; }
+  .last .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; padding-block: 48px; }
+  .last p { color: #b9c4e6; margin-top: 8px; }
+  .last .btn { background: var(--stay); color: var(--ink); }
+  .last .btn:hover { background: #74f0c4; }
+  .last :focus-visible { outline-color: #fff; }
+
+  @media (max-width: 820px) {
+    .use, .know { grid-template-columns: 1fr; }
+    .use figure { max-width: 372px; }
+  }
+  @media (max-width: 520px) {
+    body { font-size: 16px; } .lede { font-size: 18px; }
+    .tabs { width: 100%; } .tabs button { flex: 1; padding-inline: 4px; }
+    .check { width: 100%; }
+    .say { min-height: 3.2em; }
+    tbody th { width: 42%; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <span class="brand"><img src="icon.svg" alt="" width="32" height="32">Everscreen</span>
+    <a href="#know">Before you install</a>
+  </nav>
+
+  <header>
+    <h1><span class="first">Desktops change.</span> <span class="stays">This screen doesn’t.</span></h1>
+    <p class="lede">Everscreen keeps the apps on one monitor in view on every Windows 11 virtual desktop. Your other monitors switch as usual.</p>
+    <div class="get">
+      <a class="btn" href="https://github.com/Ursader/everscreen-site/releases/latest/download/Everscreen.zip">Download for Windows 11</a>
+      <span class="fine">Free. 42 MB zip, nothing to install.</span>
+    </div>
+  </header>
+
+  <div class="demo on" id="demo">
+    <div class="desk" aria-hidden="true">
+      <div class="mon">
+        <div class="screen">
+          <div class="strip">
+            <div class="pane">
+              <div class="win" style="left:7%;top:9%;width:50%;height:66%"><b>Report</b><u></u><u class="m"></u><u></u><u class="s"></u><u></u><u class="m"></u></div>
+              <div class="win" style="left:46%;top:24%;width:47%;height:54%"><b>Budget</b><div class="cells"></div></div>
+            </div>
+            <div class="pane">
+              <div class="win" style="left:10%;top:10%;width:80%;height:67%"><b>Poster</b>
+                <span class="shape" style="left:12%;top:28%;width:30%;height:52%;background:#8d6cc4;border-radius:50%"></span>
+                <span class="shape" style="left:34%;top:40%;width:34%;height:42%;background:#ffc861"></span>
+                <span class="shape" style="left:62%;top:26%;width:26%;height:36%;background:#d9795f;border-radius:0 100% 0 0"></span></div>
+            </div>
+            <div class="pane">
+              <div class="win" style="left:6%;top:12%;width:58%;height:58%"><b>Holiday video</b><span class="shape" style="inset:16% 0 0;background:#22315f"></span><span class="shape" style="left:44%;top:46%;border:solid transparent;border-width:3.4cqw 0 3.4cqw 6cqw;border-left-color:#fff"></span></div>
+              <div class="win" style="left:58%;top:32%;width:36%;height:46%"><b>Packing list</b><u></u><u class="s"></u><u class="m"></u><u class="s"></u></div>
+            </div>
+          </div>
+          <div class="bar"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="foot"></div>
+      </div>
+      <div class="mon keep">
+        <div class="screen">
+          <div class="strip"><div class="pane"></div><div class="pane"></div><div class="pane"></div></div>
+          <div class="layer">
+            <div class="win" style="left:7%;top:9%;width:50%;height:69%"><b>Team chat</b><span class="msg"></span><span class="msg me" style="width:48%"></span><span class="msg" style="width:70%"></span><span class="msg me" style="width:36%"></span></div>
+            <div class="win" style="left:62%;top:18%;width:31%;height:57%"><b>Music</b><span class="cover"></span><u class="m"></u><u class="s"></u></div>
+          </div>
+          <div class="bar"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="foot"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="tabs" role="group" aria-label="Switch desktop">
+        <button type="button" aria-pressed="true">Desktop 1</button>
+        <button type="button" aria-pressed="false">Desktop 2</button>
+        <button type="button" aria-pressed="false">Desktop 3</button>
+      </div>
+      <label class="check"><input type="checkbox" id="keep" checked>Show windows on this monitor on all desktops</label>
+    </div>
+    <p class="say" id="say">Chat and music stay on the right-hand monitor while the left one switches.</p>
+  </div>
+
+  <section>
+    <div class="use">
+      <div>
+        <h2>It's one more option in the menu you already use</h2>
+        <ol>
+          <li><div>Unzip the download and run <b>Everscreen.exe</b>. Its icon appears in the tray.</div></li>
+          <li><div>Press <kbd>Win</kbd> + <kbd>Tab</kbd> and right-click any window on the monitor you want to keep.</div></li>
+          <li><div>Choose <b>Show windows on this monitor on all desktops</b>. Choose it again to turn it off.</div></li>
+        </ol>
+      </div>
+      <figure>
+        <img src="img/menu.png" width="744" height="460" alt="The Task View right-click menu. Under the two built-in options to show a window or an app on all desktops is a third: Show windows on this monitor on all desktops.">
+        <figcaption>The menu in Windows 11, with the new option second from the bottom.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>It follows the monitor, not a list of apps</h2>
+    <table>
+      <thead><tr><th scope="col">When you</th><th scope="col">Everscreen</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Open or drag a window onto the monitor</th><td>Keeps it in view on every desktop</td></tr>
+        <tr><th scope="row">Move a window off the monitor</th><td>Lets it go. It belongs to one desktop again</td></tr>
+        <tr><th scope="row">Pin a window yourself</th><td>Leaves it alone</td></tr>
+        <tr><th scope="row">Turn the option off, or exit</th><td>Puts the windows back on the desktops they came from</td></tr>
+        <tr><th scope="row">Start it again</th><td>Remembers which monitors you chose</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="know">
+    <h2>Before you install</h2>
+    <div class="know">
+      <div><h3>It adds a small piece to Explorer</h3><p>Windows has no official way to extend this menu, so Everscreen loads an add‑on into Explorer to draw the option. A Windows update could stop it working until Everscreen is updated.</p></div>
+      <div><h3>Windows may warn you the first time</h3><p>The app isn't code-signed, so SmartScreen may say it doesn't recognize it. To run it anyway, choose <b>More info</b>, then <b>Run anyway</b>.</p></div>
+      <div><h3>It stays on your PC</h3><p>Everscreen makes no internet connections and doesn't need admin rights. It saves your monitor choice in <code>%LOCALAPPDATA%\Everscreen</code>, and starts with Windows only if you turn that on.</p></div>
+      <div><h3>Which Windows it needs</h3><p>64-bit Windows 11. It was built and tested on version 26H2, and hasn't been tested on older versions.</p></div>
+      <div><h3>How to remove it</h3><p>Turn off <b>Start with Windows</b> in the tray menu if you use it, and choose <b>Exit</b>. Sign out and back in so Explorer lets go of the add‑on, then delete the folder.</p></div>
+    </div>
+  </section>
+</div>
+
+<div class="last">
+  <div class="wrap">
+    <div><h2>Pick the screen that stays</h2><p>Version 1.0.0 for 64-bit Windows 11.</p></div>
+    <a class="btn" href="https://github.com/Ursader/everscreen-site/releases/latest/download/Everscreen.zip">Download for Windows 11</a>
+  </div>
+</div>
+
+<script>
+  const demo = document.getElementById('demo'), keep = document.getElementById('keep'), say = document.getElementById('say');
+  const tabs = [...demo.querySelectorAll('.tabs button')];
+  let desktop = 0, timer = 0;
+
+  function show(d) {
+    desktop = d;
+    demo.style.setProperty('--d', d);
+    demo.classList.toggle('on', keep.checked);
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', i === d));
+    say.textContent = keep.checked ? 'Chat and music stay on the right-hand monitor while the left one switches.'
+      : d === 0 ? 'Without it, chat and music belong to desktop 1 only.'
+      : 'Without it, chat and music are left behind on desktop 1.';
+  }
+  function stop() { clearInterval(timer); timer = 0; say.setAttribute('aria-live', 'polite'); }
+
+  tabs.forEach((t, i) => t.addEventListener('click', () => { stop(); show(i); }));
+  keep.addEventListener('change', () => { stop(); show(desktop); });
+
+  // Plays by itself until someone takes over, and only while it is on screen
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let done = false;
+    demo.addEventListener('pointerdown', () => done = true);
+    demo.addEventListener('keydown', () => done = true);
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (e.isIntersecting && !done) timer = setInterval(() => done ? clearInterval(timer) : show((desktop + 1) % 3), 2600);
+    }, { threshold: 0.4 }).observe(demo);
+  }
+</script>
+</body>
+</html>
